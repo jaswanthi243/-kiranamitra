@@ -234,7 +234,7 @@ const [damageError, setDamageError] = useState("");
           const audio = new Blob(chunks, { type: recorder.mimeType });
           const form = new FormData();
           form.append("file", audio, "recording.webm");
-          const response = await fetch("http://localhost:8000/transcribe", {
+          const response = await fetch("https://kiranamitra-voice1.onrender.com/transcribe", {
             method: "POST", body: form
           });
           const result = await response.json();
