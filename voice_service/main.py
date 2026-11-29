@@ -10,7 +10,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://127.0.0.1:5173"
+        "http://127.0.0.1:5173",
+        "https://kiranamitra-sigma.vercel.app"
     ],
     allow_methods=["GET", "POST"],
     allow_headers=["*"]
@@ -18,11 +19,7 @@ app.add_middleware(
 
 print("Loading Whisper model...")
 
-model = WhisperModel(
-    "base",
-    device="cpu",
-    compute_type="int8"
-)
+model = WhisperModel("tiny", device="cpu", compute_type="int8", cpu_threads=1)
 
 print("Whisper model loaded successfully!")
 
@@ -48,7 +45,7 @@ def transcribe(file: UploadFile = File(...)):
 
         segments, info = model.transcribe(
     io.BytesIO(audio),
-    beam_size=5,
+    beam_size=1,
     vad_filter=True,
     condition_on_previous_text=False,
     initial_prompt="Kirana shop, show stock, billing, inventory, sales, profit, Tata Salt, Amul Milk, rice, sugar, cash, udhaar."
