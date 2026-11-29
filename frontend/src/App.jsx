@@ -286,7 +286,7 @@ const [damageError, setDamageError] = useState("");
           const audio = new Blob(chunks, { type: recorder.mimeType });
           const form = new FormData();
           form.append("file", audio, "recording.webm");
-          const response = await fetch("https://kiranamitra-voice1.onrender.com/transcribe", {
+          const response = await fetch(`${import.meta.env.VITE_WHISPER_URL || "https://kiranamitra-voice1.onrender.com"}/transcribe`, {
             method: "POST", body: form, signal: AbortSignal.timeout(120000)
           });
           const result = await response.json();
