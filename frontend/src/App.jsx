@@ -54,6 +54,8 @@ const [damageError, setDamageError] = useState("");
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceLanguage, setVoiceLanguage] = useState("");
   const recorderRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const [voiceMode, setVoiceMode] = useState("browser");
   const [voiceText, setVoiceText] = useState("");
   const [voiceMessage, setVoiceMessage] = useState(
     "Tap the microphone and try a sample command."
@@ -205,7 +207,57 @@ const [damageError, setDamageError] = useState("");
     } catch(e) { setVoiceMessage(e.message); speak(e.message); }
   }
 
-  async function startListening() {
+  function startListening() {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      return;
+    }
+    if (voiceBusy) return;
+    if (voiceMode === "whisper") return startWhisper();
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceMode("whisper");
+      setVoiceMessage("Browser recognition unavailable. Press Start speaking to use Whisper.");
+      return;
+    }
+    window.speechSynthesis?.cancel();
+    const recognition = new Recognition();
+    recognition.lang = "en-IN";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    let received = false;
+    let failed = false;
+    recognitionRef.current = recognition;
+    setVoiceText("");
+    setVoiceLanguage("");
+    setListening(true);
+    setVoiceMessage("Listening... Speak your command.");
+    recognition.onresult = (event) => {
+      received = true;
+      setVoiceText(event.results[0][0].transcript);
+      setVoiceLanguage("en-IN");
+      setVoiceMessage("Review the text and confirm your command.");
+    };
+    recognition.onerror = (event) => {
+      failed = true;
+      setVoiceMode("whisper");
+      setVoiceMessage("Browser recognition: " + event.error + ". Press Start speaking to retry with Whisper.");
+    };
+    recognition.onend = () => {
+      recognitionRef.current = null;
+      setListening(false);
+      if (!received && !failed) setVoiceMessage("No speech detected. Try again or select Whisper.");
+    };
+    try { recognition.start(); }
+    catch (error) {
+      recognitionRef.current = null;
+      setListening(false);
+      setVoiceMode("whisper");
+      setVoiceMessage("Browser recognition unavailable. Press Start speaking to retry with Whisper.");
+    }
+  }
+
+  async function startWhisper() {
     if (recorderRef.current?.state === "recording") {
       recorderRef.current.stop();
       return;
@@ -235,7 +287,7 @@ const [damageError, setDamageError] = useState("");
           const form = new FormData();
           form.append("file", audio, "recording.webm");
           const response = await fetch("https://kiranamitra-voice1.onrender.com/transcribe", {
-            method: "POST", body: form
+            method: "POST", body: form, signal: AbortSignal.timeout(120000)
           });
           const result = await response.json();
           if (!response.ok) throw new Error(result.detail || "Transcription failed");
@@ -429,6 +481,10 @@ const [damageError, setDamageError] = useState("");
           <p className="muted centered">
             Tap the microphone and speak a command.
           </p>
+          <div className="sample-commands">
+            <button disabled={listening || voiceBusy} aria-pressed={voiceMode === "browser"} onClick={() => setVoiceMode("browser")}>Browser (Fast){voiceMode === "browser" ? " ✓" : ""}</button>
+            <button disabled={listening || voiceBusy} aria-pressed={voiceMode === "whisper"} onClick={() => setVoiceMode("whisper")}>Whisper AI{voiceMode === "whisper" ? " ✓" : ""}</button>
+          </div>
           <button
             className={`mic-button ${listening ? "mic-active" : ""}`}
             onClick={startListening}
@@ -463,7 +519,7 @@ const [damageError, setDamageError] = useState("");
         <div className="info-note">
           <AlertTriangle size={18} />
           <p>
-            Audio is transcribed locally using Faster Whisper. Review the transcript before confirming. The current command processor mainly supports English commands.
+            Choose browser speech recognition for faster input or hosted Whisper AI as a fallback. Audio may be processed by the selected online service. Review the transcript before confirming. The current command processor mainly supports English commands.
           </p>
         </div>
       </>
@@ -899,6 +955,7 @@ function renderDamagedProducts() {
           {apiError && <p role="alert">{apiError} <button onClick={refreshData}>Retry</button></p>}
           {activePage === "Overview" && renderOverview()}
           {activePage === "Voice Billing" && renderVoiceBilling()}
+          {activePage === "Inventory" && renderInventory()}
           {activePage === "Damaged Products" && renderDamagedProducts()}
           {activePage === "Expiry Alerts" && renderExpiry()}
           {activePage === "Customers" && renderCustomers()}
